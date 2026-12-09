@@ -28,6 +28,8 @@ def copy_by_key_interval(
     key_interval: int = 10000,
     estimated_max_id: int = None,
     destination_truncate: bool = True,
+    debug_mode: bool = False
+
 ):
     """
     Carrega dado do Postgres/MSSQL para Postgres/MSSQL com psycopg2 e pyodbc
@@ -69,7 +71,9 @@ def copy_by_key_interval(
         * try/except nas aberturas das conexões; se erro: return False, key_start
         * comparar performance do prepared statement no source: psycopg2 x pyodbc
     """
-
+    if debug_mode:
+            logging.info("Debug mode on")
+    
     # create connections
     with DbConnection(source_conn_id) as source_conn:
         with DbConnection(destination_conn_id) as destination_conn:
@@ -104,6 +108,9 @@ def copy_by_key_interval(
                                                   column_list=col_list)
                     # pyodbc: select_sql = f"{select_sql} WHERE {key_column} BETWEEN ? AND ?"
                     select_sql = f"{select_sql} WHERE {key_column} BETWEEN %s AND %s"
+
+                    if debug_mode:
+                        logging.info("Query: %s", select_sql)
 
                     # truncate stg
                     if destination_truncate:
@@ -220,6 +227,7 @@ def copy_by_key_with_retry(
     destination_truncate: bool = True,
     retries: int = 0,
     retry_delay: int = 600,
+    debug_mode: bool = False
 ):
     """
     Copia tabela entre dois bancos de dados chamando a function
@@ -286,6 +294,7 @@ def copy_by_key_with_retry(
             key_interval=key_interval,
             estimated_max_id=estimated_max_id,
             destination_truncate=False,
+            debug_mode=debug_mode,
         )
 
     if succeeded:
@@ -370,6 +379,13 @@ def copy_by_limit_offset(
                     # pyodbc: rows = source_cur.execute(select_sql, next_offset, limit).fetchall()
                     source_cur.execute(select_sql, (next_offset, limit))
                     rows = source_cur.fetchall()  # psycopg2
+                    
+                    if debug_mode:
+                        logging.info(
+                            "Loading rows on table [%s].[%s]",
+                            destination_conn.schema,
+                            destination_conn.table,
+                        )
 
                     while rows:
                         destination_cur.executemany(insert, rows)
@@ -379,7 +395,8 @@ def copy_by_limit_offset(
                         # pyodbc: rows = source_cur.execute(select_sql, next_offset, limit).fetchall()
                         source_cur.execute(select_sql, (next_offset, limit))
                         rows = source_cur.fetchall()  # psycopg2
-
+                        if debug_mode:
+                            logging.info("%d rows loaded!!", rows_inserted)
                     destination_conn.commit()
 
                     delta_time = time.perf_counter() - start_time
