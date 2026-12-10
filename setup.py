@@ -34,7 +34,7 @@ setup(
         "frictionless>=5.11.1",
         "markdown>=3.4.1",
         "odfpy>=1.4.1",
-        "pandas>=1.5.2,<2",
+        "pandas>=1.5.2,<2.2",
         "psycopg2>=2.9.5",
         "pygsheets>=2.0.5",
         "pyodbc>=4.0.35",
